@@ -1,7 +1,30 @@
 #include "Battle.h"
+#include "Button.h"
 #include "Constants.h"
 #include "Pathfinding.h"
 #include "raylib.h"
+#include <string>
+#include <utility>
+
+// HUD BUTTONS VARIABLES
+static constexpr int PANEL_Y = GameConfig::GRID_ROWS * GameConfig::TILE_SIZE;
+static constexpr float BUTTON_ROW_Y = static_cast<float>(PANEL_Y + 68);
+static constexpr float BUTTON_WIDTH = 120.0f;
+static constexpr float BUTTON_HEIGHT = 34.0f;
+static constexpr float BUTTON_GAP = 10.0f;
+static constexpr float END_TURN_WIDTH = 160.0f;
+
+static Rectangle actionButtonBounds(size_t index)
+{
+    float x = 10.0f + static_cast<float>(index) * (BUTTON_WIDTH + BUTTON_GAP);
+    return Rectangle{x, BUTTON_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT};
+}
+
+static Rectangle endTurnButtonBounds()
+{
+    float x = static_cast<float>(GameConfig::WINDOW_WIDTH) - END_TURN_WIDTH - 10.0f;
+    return Rectangle{x, BUTTON_ROW_Y, END_TURN_WIDTH, BUTTON_HEIGHT};
+}
 
 Battle::Battle()
     : m_grid(GameConfig::GRID_COLUMNS, GameConfig::GRID_ROWS),
@@ -13,27 +36,35 @@ Battle::Battle()
       m_selectedAction(),
       m_validTargets(),
       m_hoveredTile(),
-      m_unitsMoving(false)
+      m_unitsMoving(false),
+      m_log()
 {
     // Initialize units
     m_units.emplace_back("Knight", Team::PLAYER, GridPosition{2, 4}, UnitStats{.maxHealth = 30, .movementRange = 4, .attackPower = 8, .attackRange = 1});
     m_units.emplace_back("Archer", Team::PLAYER, GridPosition{2, 6}, UnitStats{.maxHealth = 20, .movementRange = 5, .attackPower = 6, .attackRange = 3});
     m_units.emplace_back("Goblin", Team::ENEMY, GridPosition{12, 4}, UnitStats{.maxHealth = 18, .movementRange = 4, .attackPower = 5, .attackRange = 1});
     m_units.emplace_back("Orc", Team::ENEMY, GridPosition{12, 6}, UnitStats{.maxHealth = 32, .movementRange = 3, .attackPower = 9, .attackRange = 1});
+
+    addLogMessage("Battle Start! Turn 1: Player Phase");
 }
 
 // FrameStages
 
 void Battle::handleInput()
 {
-    m_hoveredTile = m_grid.tileAt(GetMousePosition());
+
+    // 1. Refresh frame state information
+    Vector2 mouse = GetMousePosition();
+    m_hoveredTile = m_grid.tileAt(mouse);
     m_unitsMoving = isAnyUnitMoving();
 
+    // 2. Block input if unit moving or battle over
     if (m_unitsMoving || m_winner.has_value())
     {
         return;
     }
 
+    // 3 Keyboard Shortcuts
     if (IsKeyPressed(KEY_SPACE))
     {
         endTurn();
@@ -52,24 +83,47 @@ void Battle::handleInput()
         }
     }
 
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || !m_hoveredTile.has_value())
+    // 4.Requires Click
+
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
     {
         return;
     }
 
-    if (m_selectedAction.has_value() && Pathfinding::containsPosition(m_validTargets, *m_hoveredTile))
+    // 5.Panel Buttons
+    if (CheckCollisionPointRec(mouse, endTurnButtonBounds()))
     {
+        endTurn();
+        return;
+    }
+
+    if (m_selectedUnit.has_value())
+    {
+        const Unit &unit = m_units[*m_selectedUnit];
+        for (size_t i = 0; i < unit.getActionCount(); i++)
+        {
+            if(CheckCollisionPointRec(mouse,actionButtonBounds(i))){
+                chooseAction(i);
+                return;
+            }
+        }
+    }
+
+    //6.Clicks on Map
+    if(!m_hoveredTile.has_value()){
+        return;
+    }
+
+    if (m_selectedAction.has_value() && Pathfinding::containsPosition(m_validTargets, *m_hoveredTile)){
         executeSelectedAction(*m_hoveredTile);
         return;
     }
 
     std::optional<size_t> clickedUnit = findUnitAt(*m_hoveredTile);
-    if (clickedUnit.has_value() && canSelect(*clickedUnit))
-    {
+    if(clickedUnit.has_value() && canSelect(*clickedUnit)){
         selectUnit(*clickedUnit);
     }
-    else
-    {
+    else{
         clearSelection();
     }
 }
@@ -81,28 +135,30 @@ void Battle::update(float deltaTime)
         unit.update(deltaTime);
     }
 
-    if(m_winner.has_value() || isAnyUnitMoving())
+    if (m_winner.has_value() || isAnyUnitMoving())
     {
         return;
     }
 
     checkForWinner();
-    if(m_winner.has_value()){
+    if (m_winner.has_value())
+    {
         clearSelection();
         return;
     }
 
-    if(hasTeamFinished(m_currentTeam)){
+    if (hasTeamFinished(m_currentTeam))
+    {
         endTurn();
     }
-
 }
 
 void Battle::draw() const
 {
     drawWorld();
     drawUI();
-    if(m_winner.has_value()){
+    if (m_winner.has_value())
+    {
         drawGameOver();
     }
 }
@@ -151,12 +207,18 @@ std::optional<size_t> Battle::findUnitAt(GridPosition position) const
 {
     for (size_t i = 0; i < m_units.size(); ++i)
     {
-        if ( m_units[i].isAlive() && m_units[i].getPosition() == position)
+        if (m_units[i].isAlive() && m_units[i].getPosition() == position)
         {
             return i;
         }
     }
     return std::nullopt;
+}
+
+// Log Messagues
+void Battle::addLogMessage(std::string message)
+{
+    m_log.add(std::move(message));
 }
 
 bool Battle::isAnyUnitMoving() const
@@ -273,6 +335,9 @@ void Battle::endTurn()
         m_currentTeam = Team::PLAYER;
         m_turnNumber++;
     }
+
+    std::string phase = (m_currentTeam == Team::PLAYER) ? "Player Phase" : "Enemy Phase";
+    addLogMessage("Turn " + std::to_string(m_turnNumber) + ": " + phase);
 }
 
 void Battle::checkForWinner()
@@ -280,10 +345,12 @@ void Battle::checkForWinner()
     if (!hasLivingUnits(Team::ENEMY))
     {
         m_winner = Team::PLAYER;
+        addLogMessage("Victory! All Enemies Defeated");
     }
     else if (!hasLivingUnits(Team::PLAYER))
     {
         m_winner = Team::ENEMY;
+        addLogMessage("Defeat. All your units have been defeated");
     }
 }
 
@@ -326,13 +393,24 @@ void Battle::drawWorld() const
 
 void Battle::drawUI() const
 {
-    constexpr int panelY = GameConfig::GRID_ROWS * GameConfig::TILE_SIZE;
     constexpr int rightColumnX = GameConfig::WINDOW_WIDTH - 200;
 
+    // Row 1: turn and tile
     const char *phaseName = (m_currentTeam == Team::PLAYER) ? "Player phase" : "Enemy phase";
     Color phaseColor = (m_currentTeam == Team::PLAYER) ? BLUE : MAROON;
-    DrawText(TextFormat("Turn %d - %s", m_turnNumber, phaseName), 10, panelY + 10, 20, phaseColor);
+    DrawText(TextFormat("Turn %d - %s", m_turnNumber, phaseName), 10, PANEL_Y + 10, 20, phaseColor);
 
+    if (m_hoveredTile.has_value())
+    {
+        DrawText(TextFormat("Tile: %d, %d", m_hoveredTile->x, m_hoveredTile->y),
+                 rightColumnX, PANEL_Y + 10, 20, DARKGRAY);
+    }
+    else
+    {
+        DrawText("Tile: none", rightColumnX, PANEL_Y + 10, 20, DARKGRAY);
+    }
+
+    // Row 2: selected unit and hint
     if (m_selectedUnit.has_value())
     {
         const Unit &unit = m_units[*m_selectedUnit];
@@ -340,56 +418,65 @@ void Battle::drawUI() const
         if (m_selectedAction.has_value())
         {
             const Action &action = unit.getAction(*m_selectedAction);
-            DrawText(TextFormat("%s (%d/%d HP): %s", unit.getName().c_str(), unit.getHealth(), unit.getMaxHealth(), action.getHint().c_str()), 10, panelY + 40, 20, DARKGRAY);
+            DrawText(TextFormat("%s (%d/%d HP): %s", unit.getName().c_str(), unit.getHealth(), unit.getMaxHealth(), action.getHint().c_str()), 10, PANEL_Y + 40, 20, DARKGRAY);
         }
         else
         {
-            DrawText(TextFormat("%s (%d/%d HP)", unit.getName().c_str(), unit.getHealth(), unit.getMaxHealth()), 10, panelY + 40, 20, DARKGRAY);
+            DrawText(TextFormat("%s (%d/%d HP)", unit.getName().c_str(), unit.getHealth(), unit.getMaxHealth()), 10, PANEL_Y + 40, 20, DARKGRAY);
         }
     }
     else if (m_unitsMoving)
     {
-        DrawText("Moving...", 10, panelY + 40, 20, DARKGRAY);
+        DrawText("Moving...", 10, PANEL_Y + 40, 20, DARKGRAY);
     }
     else
     {
-        DrawText("Click one of your units to select it", 10, panelY + 40, 20, DARKGRAY);
+        DrawText("Click one of your units to select it", 10, PANEL_Y + 40, 20, DARKGRAY);
     }
 
+    // Row 3: action buttons
     if (m_selectedUnit.has_value())
     {
         const Unit &unit = m_units[*m_selectedUnit];
-        int x = 10;
+
         for (size_t i = 0; i < unit.getActionCount(); i++)
         {
-            const Action &action = unit.getAction(i);
+            Rectangle bounds = actionButtonBounds(i);
 
-            Color color = DARKGRAY;
+            UI::ButtonState state = UI::ButtonState::NORMAL;
             if (!canUseAction(*m_selectedUnit, i))
             {
-                color = LIGHTGRAY;
+                state = UI::ButtonState::DISABLED;
             }
             else if (m_selectedAction == i)
             {
-                color = DARKBLUE;
+                state = UI::ButtonState::SELECTED;
+            }
+            else if (UI::isHovered(bounds))
+            {
+                state = UI::ButtonState::HOVERED;
             }
 
-            const char *label = TextFormat("%d: %s", static_cast<int>(i + 1), action.getName().c_str());
-            DrawText(label, x, panelY + 70, 20, color);
-            x += MeasureText(label, 20) + 30;
+            const char *label = TextFormat("%d  %s", static_cast<int>(i + 1), unit.getAction(i).getName().c_str());
+            UI::drawButton(bounds, label, state);
         }
     }
 
-    DrawText("SPACE: end turn", rightColumnX, panelY + 70, 20, GRAY);
+    // End Turn button
+    Rectangle endTurnBounds = endTurnButtonBounds();
+    UI::ButtonState endTurnState = UI::ButtonState::NORMAL;
+    if (m_unitsMoving || m_winner.has_value())
+    {
+        endTurnState = UI::ButtonState::DISABLED;
+    }
+    else if (UI::isHovered(endTurnBounds))
+    {
+        endTurnState = UI::ButtonState::HOVERED;
+    }
+    UI::drawButton(endTurnBounds, "End Turn (Space)", endTurnState);
 
-    if (m_hoveredTile.has_value())
-    {
-        DrawText(TextFormat("Tile: %d, %d", m_hoveredTile->x, m_hoveredTile->y), rightColumnX, panelY + 10, 20, DARKGRAY);
-    }
-    else
-    {
-        DrawText("Tile: none", rightColumnX, panelY + 10, 20, DARKGRAY);
-    }
+    // Combat log
+    m_log.draw(10, PANEL_Y + 112, 4);
 }
 
 void Battle::drawGameOver() const

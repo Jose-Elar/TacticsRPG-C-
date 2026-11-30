@@ -21,6 +21,8 @@ std::vector<GridPosition> MoveAction::getValidTargets(const Battle& battle, size
 void MoveAction::execute(Battle& battle, size_t actorIndex, GridPosition target) const {
     Unit& unit = battle.getUnit(actorIndex);
     unit.startMoving(Pathfinding::findPath(battle.getGrid(),unit.getPosition(),target,battle.getUnitPositions()));
+
+    battle.addLogMessage(unit.getName() + " moves. ");
 }
 
 void MoveAction::drawPreview(const Battle& battle, size_t actorIndex, GridPosition hoveredTile) const{

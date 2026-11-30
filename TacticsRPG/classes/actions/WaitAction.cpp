@@ -11,7 +11,10 @@ std::vector<GridPosition> WaitAction::getValidTargets(const Battle& battle, size
 }
 
 void WaitAction::execute(Battle& battle, size_t actorIndex, GridPosition) const{
-    battle.getUnit(actorIndex).finishTurn();
+    Unit& unit = battle.getUnit(actorIndex);
+    unit.finishTurn();
+
+    battle.addLogMessage(unit.getName() + " waits. ");
 }
 
 std::string WaitAction::getHint() const {

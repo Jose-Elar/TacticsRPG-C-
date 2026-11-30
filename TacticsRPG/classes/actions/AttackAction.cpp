@@ -6,6 +6,7 @@
 #include "raylib.h"
 #include <algorithm>
 #include <optional>
+#include <string>
 
 std::string AttackAction:: getName() const {
     return "Attack";
@@ -45,8 +46,15 @@ void AttackAction::execute(Battle& battle, size_t actorIndex, GridPosition targe
     Unit& attacker = battle.getUnit(actorIndex);
     Unit& defender = battle.getUnit(*targetIndex);
 
-    defender.takeDamage(attacker.getAttackPower());
+    int damage = attacker.getAttackPower();
+    defender.takeDamage(damage);
     attacker.finishTurn();
+
+    battle.addLogMessage(attacker.getName() + " hits " + defender.getName() + " for " + std::to_string(damage) + " damage ");
+
+    if (!defender.isAlive()){
+        battle.addLogMessage(defender.getName() + " is defeated ");
+    }
 }
 
 void AttackAction::drawPreview (const Battle& battle, size_t actorIndex, GridPosition hoveredTile) const {

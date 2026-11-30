@@ -1,10 +1,12 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <vector>
 #include "Grid.h"
 #include "Unit.h"
 #include "GridPosition.h"
+#include "CombatLog.h"
 
 class Battle {
     public:
@@ -25,6 +27,7 @@ class Battle {
 
         std::vector<GridPosition> getUnitPositions() const;
         std::optional<size_t> findUnitAt(GridPosition position) const; //Changed for AttackAction Needs
+        void addLogMessage(std::string message);
     
     private:
         // Helper functions
@@ -61,4 +64,6 @@ class Battle {
 
         std::optional<GridPosition> m_hoveredTile;
         bool m_unitsMoving;
+
+        CombatLog m_log;
 };
