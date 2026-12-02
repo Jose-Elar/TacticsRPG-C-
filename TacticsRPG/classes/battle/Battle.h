@@ -44,7 +44,9 @@ class Battle {
         void executeSelectedAction(GridPosition target);
         void clearSelection();
         void endTurn();
+        void startPhase();
         void checkForWinner();
+
 
         //Draw
         void drawWorld() const;

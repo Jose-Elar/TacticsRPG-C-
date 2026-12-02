@@ -11,3 +11,7 @@ void Action::drawPreview(const Battle&, size_t, GridPosition) const{
 std::string Action::getHint() const{
     return "Click a highlighted tile";
 }
+
+int Action::getCooldown() const {
+    return 0;
+}

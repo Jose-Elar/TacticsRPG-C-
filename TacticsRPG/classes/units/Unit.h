@@ -6,8 +6,10 @@
 #include "GridPosition.h"
 #include "UnitStats.h"
 #include "Action.h"
+#include "StatusEffect.h"
 
 class Grid;
+class Battle;
 
 enum class Team {
     PLAYER,
@@ -34,8 +36,15 @@ class Unit {
         int getHealth() const;
         int getMaxHealth() const;
 
+        void addAction(std::unique_ptr<Action> action );
         size_t getActionCount() const;
         const Action& getAction(size_t index) const;
+
+        void startCooldown(size_t actionIndex, int currentTurn);
+        int getTurnsUntilReady(size_t actionIndex, int currentTurn) const;
+
+        void addStatusEffect(std::unique_ptr<StatusEffect> effect );
+        void processTurnStart(Battle& battle);
 
         const std::string& getName() const;
         Team getTeam() const;
@@ -61,4 +70,6 @@ class Unit {
         bool m_hasActed;
 
         std::vector<std::unique_ptr<Action>> m_actions;
+        std::vector<int> m_actionsReadyTurns;
+        std::vector<std::unique_ptr<StatusEffect>> m_statusEffect;
 };

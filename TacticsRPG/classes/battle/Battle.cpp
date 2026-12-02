@@ -2,7 +2,11 @@
 #include "Button.h"
 #include "Constants.h"
 #include "Pathfinding.h"
+#include "PoisonAction.h"
+#include "StunAction.h"
+
 #include "raylib.h"
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -41,9 +45,16 @@ Battle::Battle()
 {
     // Initialize units
     m_units.emplace_back("Knight", Team::PLAYER, GridPosition{2, 4}, UnitStats{.maxHealth = 30, .movementRange = 4, .attackPower = 8, .attackRange = 1});
+    m_units.back().addAction(std::make_unique<StunAction>());
+
     m_units.emplace_back("Archer", Team::PLAYER, GridPosition{2, 6}, UnitStats{.maxHealth = 20, .movementRange = 5, .attackPower = 6, .attackRange = 3});
+    m_units.back().addAction(std::make_unique<PoisonAction>());
+
     m_units.emplace_back("Goblin", Team::ENEMY, GridPosition{12, 4}, UnitStats{.maxHealth = 18, .movementRange = 4, .attackPower = 5, .attackRange = 1});
+    m_units.back().addAction(std::make_unique<PoisonAction>());
+
     m_units.emplace_back("Orc", Team::ENEMY, GridPosition{12, 6}, UnitStats{.maxHealth = 32, .movementRange = 3, .attackPower = 9, .attackRange = 1});
+    m_units.back().addAction(std::make_unique<StunAction>());
 
     addLogMessage("Battle Start! Turn 1: Player Phase");
 }
@@ -102,28 +113,33 @@ void Battle::handleInput()
         const Unit &unit = m_units[*m_selectedUnit];
         for (size_t i = 0; i < unit.getActionCount(); i++)
         {
-            if(CheckCollisionPointRec(mouse,actionButtonBounds(i))){
+            if (CheckCollisionPointRec(mouse, actionButtonBounds(i)))
+            {
                 chooseAction(i);
                 return;
             }
         }
     }
 
-    //6.Clicks on Map
-    if(!m_hoveredTile.has_value()){
+    // 6.Clicks on Map
+    if (!m_hoveredTile.has_value())
+    {
         return;
     }
 
-    if (m_selectedAction.has_value() && Pathfinding::containsPosition(m_validTargets, *m_hoveredTile)){
+    if (m_selectedAction.has_value() && Pathfinding::containsPosition(m_validTargets, *m_hoveredTile))
+    {
         executeSelectedAction(*m_hoveredTile);
         return;
     }
 
     std::optional<size_t> clickedUnit = findUnitAt(*m_hoveredTile);
-    if(clickedUnit.has_value() && canSelect(*clickedUnit)){
+    if (clickedUnit.has_value() && canSelect(*clickedUnit))
+    {
         selectUnit(*clickedUnit);
     }
-    else{
+    else
+    {
         clearSelection();
     }
 }
@@ -243,7 +259,7 @@ bool Battle::canUseAction(size_t unitIndex, size_t actionIndex) const
 {
     const Unit &unit = m_units[unitIndex];
     const Action &action = unit.getAction(actionIndex);
-    return action.isAvailable(unit) && !action.getValidTargets(*this, unitIndex).empty();
+    return unit.getTurnsUntilReady(actionIndex, m_turnNumber) == 0 && action.isAvailable(unit) && !action.getValidTargets(*this, unitIndex).empty();
 }
 
 bool Battle::hasTeamFinished(Team team) const
@@ -304,10 +320,13 @@ void Battle::chooseAction(size_t actionIndex)
 void Battle::executeSelectedAction(GridPosition target)
 {
     size_t unitIndex = *m_selectedUnit;
-    const Action &action = m_units[unitIndex].getAction(*m_selectedAction);
+    size_t actionIndex = *m_selectedAction;
+
+    const Action &action = m_units[unitIndex].getAction(actionIndex);
 
     clearSelection();
     action.execute(*this, unitIndex, target);
+    m_units[unitIndex].startCooldown(actionIndex, m_turnNumber);
 }
 
 void Battle::clearSelection()
@@ -338,6 +357,19 @@ void Battle::endTurn()
 
     std::string phase = (m_currentTeam == Team::PLAYER) ? "Player Phase" : "Enemy Phase";
     addLogMessage("Turn " + std::to_string(m_turnNumber) + ": " + phase);
+
+    startPhase();
+}
+
+void Battle::startPhase()
+{
+    for (Unit &unit : m_units)
+    {
+        if (unit.isAlive() && unit.getTeam() == m_currentTeam)
+        {
+            unit.processTurnStart(*this);
+        }
+    }
 }
 
 void Battle::checkForWinner()
@@ -457,7 +489,10 @@ void Battle::drawUI() const
                 state = UI::ButtonState::HOVERED;
             }
 
-            const char *label = TextFormat("%d  %s", static_cast<int>(i + 1), unit.getAction(i).getName().c_str());
+            int turnsLeft = unit.getTurnsUntilReady(i, m_turnNumber);
+            const char *label = (turnsLeft > 0)
+                                    ? TextFormat("%d  %s (%d)", static_cast<int>(i + 1), unit.getAction(i).getName().c_str(), turnsLeft)
+                                    : TextFormat("%d  %s", static_cast<int>(i + 1), unit.getAction(i).getName().c_str());
             UI::drawButton(bounds, label, state);
         }
     }

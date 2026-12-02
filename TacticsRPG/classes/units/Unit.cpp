@@ -9,8 +9,8 @@
 #include <algorithm>
 
 static void drawHealthBar(Vector2 center, int health, int maxHealth){
-    const float width = GameConfig::TILE_SIZE * 0.8f;
-    const float height = 5.0f;
+    const float width = GameConfig::TILE_SIZE * 0.9f;
+    const float height = 4.0f;
     const float x = center.x - width / 2.0f;
     const float y = center.y - GameConfig::TILE_SIZE / 2.0f + 2.0f;
 
@@ -31,10 +31,12 @@ Unit::Unit(std::string name, Team team, GridPosition position, UnitStats stats) 
     m_moveProgress(0.0f),
     m_hasMoved(false),
     m_hasActed(false),
-    m_actions() {
-        m_actions.push_back(std::make_unique<MoveAction>());
-        m_actions.push_back(std::make_unique<AttackAction>());
-        m_actions.push_back(std::make_unique<WaitAction>());
+    m_actions(),
+    m_actionsReadyTurns(),
+    m_statusEffect() {
+        addAction(std::make_unique<MoveAction>());
+        addAction(std::make_unique<AttackAction>());
+        addAction(std::make_unique<WaitAction>());
     }
 
 
@@ -82,6 +84,11 @@ int Unit::getMaxHealth() const{
     return m_stats.maxHealth;
 }
 
+void Unit::addAction(std::unique_ptr<Action> action) {
+    m_actions.push_back(std::move(action));
+    m_actionsReadyTurns.push_back(0); // Initialize the cooldown for the new action
+}
+
 
 size_t Unit::getActionCount() const{
     return m_actions.size();
@@ -91,6 +98,41 @@ const Action& Unit::getAction(size_t index) const {
     return *m_actions[index];
 }
 
+void Unit::startCooldown(size_t actionIndex, int currentTurn){
+    int cooldown = m_actions[actionIndex]->getCooldown();
+    if (cooldown > 0 ) {
+        m_actionsReadyTurns[actionIndex] = currentTurn + cooldown + 1; // +1 because the action will be ready after the cooldown turns have passed
+    }
+}
+
+int Unit::getTurnsUntilReady(size_t actionIndex, int currentTurn) const {
+    return std::max(0, m_actionsReadyTurns[actionIndex] - currentTurn);
+}
+
+void Unit::addStatusEffect(std::unique_ptr<StatusEffect> effect){
+    std::string name = effect->getName();
+
+//If a status with the same name already exists, substitute it with the new one
+    std::erase_if(m_statusEffect, [&name](const std::unique_ptr<StatusEffect>& existingEffect){
+        return existingEffect->getName() == name;
+    });
+
+    m_statusEffect.push_back(std::move(effect));
+}
+
+void Unit::processTurnStart(Battle& battle){
+    for(const std::unique_ptr<StatusEffect>& effect : m_statusEffect) {
+        if (!isAlive()) {
+            break; // Stop processing if the unit is dead
+        }
+        effect->onTurnStart(*this, battle);
+        effect->tick();
+    }
+
+    std::erase_if(m_statusEffect, [](const std::unique_ptr<StatusEffect>& effect){
+        return effect->isFinished();
+    });
+}
 
 void Unit::update(float deltaTime){
     if(!isMoving()){
@@ -132,6 +174,20 @@ void Unit::draw(const Grid& grid) const {
     DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y), radius, BLACK);
 
     drawHealthBar(center, m_health, m_stats.maxHealth);
+
+    //Status effect indicators
+
+    constexpr float markerSize = 10.0f;
+    constexpr float markerGap = 2.0f;
+    float totalWidth = static_cast<float>(m_statusEffect.size()) * (markerSize + markerGap) - markerGap;
+    float markerX = center.x - totalWidth / 2.0f;
+    float markerY = center.y + GameConfig::TILE_SIZE / 2.0f - markerSize - 2.0f;
+
+    for (const std::unique_ptr<StatusEffect>& effect : m_statusEffect) {
+        DrawRectangleV(Vector2{markerX, markerY}, Vector2{markerSize, markerSize}, effect->getColor());
+        DrawRectangleLinesEx(Rectangle{markerX, markerY, markerSize, markerSize}, 1.0f, BLACK);
+        markerX += markerSize + markerGap;
+    }
 }
 
 const std::string& Unit::getName() const {

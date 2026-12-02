@@ -12,11 +12,13 @@ class Action {
     public:
         virtual ~Action() = default;
 
-        virtual std::string getName() const = 0;
         virtual bool isAvailable(const Unit& actor) const;
         virtual std::vector<GridPosition> getValidTargets(const Battle& battle, size_t actorIndex) const = 0;
         virtual void execute(Battle& battle, size_t actorIndex, GridPosition target) const = 0;
         virtual void drawPreview(const Battle& battle, size_t actorIndex, GridPosition hoveredTile) const;
 
+        
+        virtual std::string getName() const = 0;
+        virtual int getCooldown() const;
         virtual std::string getHint() const;
 };
