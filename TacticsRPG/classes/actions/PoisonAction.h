@@ -11,6 +11,8 @@ public:
     void execute(Battle& battle, size_t actorIndex, GridPosition target) const override;
     void drawPreview(const Battle& battle, size_t actorIndex, GridPosition hoveredTile) const override;
 
+    int evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const override;
+
 private:
     static constexpr int DURATION = 3;
     static constexpr int DAMAGE_PER_TURN = 3; 

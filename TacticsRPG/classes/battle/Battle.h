@@ -21,6 +21,7 @@ class Battle {
         //Used by Actions
         const Grid& getGrid() const ;
         size_t getUnitCount() const;
+        bool canUseAction(size_t unitIndex, size_t actionIndex) const;
 
         const Unit& getUnit(size_t unitIndex) const;
         Unit& getUnit(size_t unitIndex);
@@ -28,13 +29,14 @@ class Battle {
         std::vector<GridPosition> getUnitPositions() const;
         std::optional<size_t> findUnitAt(GridPosition position) const; //Changed for AttackAction Needs
         void addLogMessage(std::string message);
+
     
     private:
         // Helper functions
 
         bool isAnyUnitMoving() const;
         bool canSelect(size_t unitIndex) const;
-        bool canUseAction(size_t unitIndex, size_t actionIndex) const;
+
         bool hasTeamFinished(Team team) const;
         bool hasLivingUnits(Team team) const;
 
@@ -42,6 +44,11 @@ class Battle {
         void selectUnit(size_t unitIndex);
         void chooseAction(size_t actionIndex);
         void executeSelectedAction(GridPosition target);
+
+        //AI decisions
+        void performAction(size_t unitIndex, size_t actionIndex, GridPosition target);
+        void runEnemyStep();
+
         void clearSelection();
         void endTurn();
         void startPhase();
@@ -66,6 +73,8 @@ class Battle {
 
         std::optional<GridPosition> m_hoveredTile;
         bool m_unitsMoving;
+
+        float m_aiTimer;
 
         CombatLog m_log;
 };

@@ -5,6 +5,47 @@
 #include "Unit.h"
 #include "raylib.h"
 
+//Extra Methods to evaluate paths
+
+static constexpr int NO_PATH = 1000;
+
+// How many steps from from to one specific unit?
+static int pathDistance( const Battle& battle, size_t actorIndex, size_t targetIndex, GridPosition from)
+{
+    std::vector<GridPosition> blocked;
+
+    for(size_t i = 0 ; i < battle.getUnitCount(); i++){
+        const Unit& unit = battle.getUnit(i);
+
+        if (i != actorIndex && i != targetIndex && unit.isAlive()){
+            blocked.push_back(unit.getPosition());
+        }
+    }
+    std::vector<GridPosition> path = Pathfinding::findPath(battle.getGrid(), from, battle.getUnit(targetIndex).getPosition(), blocked);
+
+    return path.empty() ? NO_PATH : static_cast<int>(path.size());
+}
+
+//How many steps from from to the closest opponent? It calls pathDistance once per opponent and keeps the smallest
+static int nearestOpponentDistance (const Battle& battle, size_t actorIndex, GridPosition from) {
+
+    const Unit& actor = battle.getUnit(actorIndex);
+    int nearest = NO_PATH;
+
+    for (size_t i = 0 ; i < battle.getUnitCount(); i++){
+        const Unit& other = battle.getUnit(i);
+        if (!other.isAlive() || other.getTeam() == actor.getTeam()){
+            continue;
+        }
+        nearest = std::min(nearest, pathDistance(battle, actorIndex, i, from));
+    }
+
+
+    return nearest;
+}
+
+
+
 std::string MoveAction::getName() const {
     return "Move"; //HardCoded for the moment
 }
@@ -44,4 +85,23 @@ void MoveAction::drawPreview(const Battle& battle, size_t actorIndex, GridPositi
 
 std::string MoveAction::getHint() const{
     return "Click a blue tile to move there";
+}
+
+int MoveAction::evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const {
+    const Unit& actor = battle.getUnit(actorIndex);
+
+    int before = nearestOpponentDistance(battle, actorIndex, actor.getPosition());
+    int after = nearestOpponentDistance(battle, actorIndex, target);
+
+    if (after >= before) {
+        return 0;
+    }
+
+    int score = 10 + (before - after);
+
+    if (after <= actor.getAttackRange()) {
+        score += 20;
+    }
+
+    return score;
 }

@@ -11,4 +11,6 @@ class MoveAction: public Action{
         void drawPreview(const Battle& battle, size_t actorIndex, GridPosition hoveredTile) const override;
 
         std::string getHint() const override;
+
+        int evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const override;
 };

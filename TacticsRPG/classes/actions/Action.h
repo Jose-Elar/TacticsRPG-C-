@@ -21,4 +21,5 @@ class Action {
         virtual std::string getName() const = 0;
         virtual int getCooldown() const;
         virtual std::string getHint() const;
+        virtual int evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const;
 };

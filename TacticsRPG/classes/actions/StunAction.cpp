@@ -45,3 +45,19 @@ void StunAction::drawPreview(const Battle& battle, size_t, GridPosition hoveredT
 
     DrawText(text,static_cast<int>(center.x) - textWidth / 2, static_cast<int>(center.y) - GameConfig::TILE_SIZE,18,GOLD);
 }
+
+int StunAction::evaluate(const Battle& battle, size_t , GridPosition target) const {
+    std::optional<size_t> targetIndex = battle.findUnitAt(target);
+
+    if (!targetIndex.has_value()){
+        return 0;
+    }
+
+    const Unit& defender = battle.getUnit(*targetIndex);
+
+    if (defender.hasStatusEffect("Stun")){
+        return 5;
+    }
+
+    return 50 + defender.getAttackPower() * 2; //Prioritize stunning units with higher attack power
+}

@@ -74,3 +74,22 @@ void AttackAction::drawPreview (const Battle& battle, size_t actorIndex, GridPos
     Vector2 center = battle.getGrid().tileCenter(hoveredTile);
     DrawText(text, static_cast<int>(center.x) - textWidth / 2, static_cast<int>(center.y) - GameConfig::TILE_SIZE, 18, RED);
 }
+
+int AttackAction::evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const {
+    std::optional<size_t> targetIndex = battle.findUnitAt(target);
+    if (!targetIndex.has_value()){
+        return 0;
+    }
+
+    const Unit& attacker = battle.getUnit(actorIndex);
+    const Unit& defender = battle.getUnit(*targetIndex);
+
+    int damage = attacker.getAttackPower();
+    int score = 50 + damage;
+
+    if (damage >= defender.getHealth()){
+        score += 100; //More Score if the attack will defeat the enemy
+    }
+
+    return score;
+}

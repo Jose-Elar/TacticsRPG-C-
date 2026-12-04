@@ -15,3 +15,7 @@ std::string Action::getHint() const{
 int Action::getCooldown() const {
     return 0;
 }
+
+int Action::evaluate(const Battle&, size_t, GridPosition) const {
+    return 0;
+}

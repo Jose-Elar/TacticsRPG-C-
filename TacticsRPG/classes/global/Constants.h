@@ -13,4 +13,6 @@ namespace GameConfig {
     const int TARGET_FPS = 60;
 
     const float UNIT_MOVE_SPEED = 6.0f;
+
+    const float AI_STEP_DELAY = 0.8f;
 }

@@ -4,6 +4,7 @@
 #include "Pathfinding.h"
 #include "PoisonAction.h"
 #include "StunAction.h"
+#include "EnemyAI.h"
 
 #include "raylib.h"
 #include <memory>
@@ -41,6 +42,7 @@ Battle::Battle()
       m_validTargets(),
       m_hoveredTile(),
       m_unitsMoving(false),
+      m_aiTimer(0.0f),
       m_log()
 {
     // Initialize units
@@ -70,7 +72,7 @@ void Battle::handleInput()
     m_unitsMoving = isAnyUnitMoving();
 
     // 2. Block input if unit moving or battle over
-    if (m_unitsMoving || m_winner.has_value())
+    if (m_unitsMoving || m_winner.has_value() || m_currentTeam == Team::ENEMY)
     {
         return;
     }
@@ -157,6 +159,7 @@ void Battle::update(float deltaTime)
     }
 
     checkForWinner();
+
     if (m_winner.has_value())
     {
         clearSelection();
@@ -166,6 +169,17 @@ void Battle::update(float deltaTime)
     if (hasTeamFinished(m_currentTeam))
     {
         endTurn();
+        return;
+    }
+
+    if (m_currentTeam == Team::ENEMY)
+    {
+        m_aiTimer -= deltaTime;
+        if (m_aiTimer <= 0.0f)
+        {
+            runEnemyStep();
+            m_aiTimer = GameConfig::AI_STEP_DELAY;
+        }
     }
 }
 
@@ -322,11 +336,37 @@ void Battle::executeSelectedAction(GridPosition target)
     size_t unitIndex = *m_selectedUnit;
     size_t actionIndex = *m_selectedAction;
 
-    const Action &action = m_units[unitIndex].getAction(actionIndex);
-
     clearSelection();
+    performAction(unitIndex, actionIndex, target);
+}
+
+void Battle::performAction(size_t unitIndex, size_t actionIndex, GridPosition target)
+{
+    const Action &action = m_units[unitIndex].getAction(actionIndex);
     action.execute(*this, unitIndex, target);
     m_units[unitIndex].startCooldown(actionIndex, m_turnNumber);
+}
+
+void Battle::runEnemyStep()
+{
+    for (size_t i = 0; i < m_units.size(); i++)
+    {
+        if (!canSelect(i))
+        {
+            continue;
+        }
+
+        std::optional<EnemyAI::Decision> decision = EnemyAI::chooseAction(*this, i);
+        if (decision.has_value())
+        {
+            performAction(i, decision->actionIndex, decision->target);
+        }
+        else
+        {
+            m_units[i].finishTurn();
+        }
+        return;
+    }
 }
 
 void Battle::clearSelection()
@@ -359,6 +399,7 @@ void Battle::endTurn()
     addLogMessage("Turn " + std::to_string(m_turnNumber) + ": " + phase);
 
     startPhase();
+    m_aiTimer = GameConfig::AI_STEP_DELAY;
 }
 
 void Battle::startPhase()
@@ -457,6 +498,10 @@ void Battle::drawUI() const
             DrawText(TextFormat("%s (%d/%d HP)", unit.getName().c_str(), unit.getHealth(), unit.getMaxHealth()), 10, PANEL_Y + 40, 20, DARKGRAY);
         }
     }
+    else if (m_currentTeam == Team::ENEMY && !m_winner.has_value())
+    {
+        DrawText("Enemy turn...", 10, PANEL_Y + 40, 20, MAROON);
+    }
     else if (m_unitsMoving)
     {
         DrawText("Moving...", 10, PANEL_Y + 40, 20, DARKGRAY);
@@ -500,7 +545,7 @@ void Battle::drawUI() const
     // End Turn button
     Rectangle endTurnBounds = endTurnButtonBounds();
     UI::ButtonState endTurnState = UI::ButtonState::NORMAL;
-    if (m_unitsMoving || m_winner.has_value())
+    if (m_unitsMoving || m_winner.has_value() || m_currentTeam == Team::ENEMY)
     {
         endTurnState = UI::ButtonState::DISABLED;
     }

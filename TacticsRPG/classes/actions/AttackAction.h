@@ -10,4 +10,5 @@ class AttackAction : public Action {
         void execute(Battle& battle, size_t actorIndex, GridPosition target) const override;
         void drawPreview(const Battle& battle, size_t actorIndex, GridPosition hoveredTile)const override;
 
+        int evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const override;
 };

@@ -112,13 +112,23 @@ int Unit::getTurnsUntilReady(size_t actionIndex, int currentTurn) const {
 void Unit::addStatusEffect(std::unique_ptr<StatusEffect> effect){
     std::string name = effect->getName();
 
-//If a status with the same name already exists, substitute it with the new one
+    //If a status with the same name already exists, substitute it with the new one
     std::erase_if(m_statusEffect, [&name](const std::unique_ptr<StatusEffect>& existingEffect){
         return existingEffect->getName() == name;
     });
 
     m_statusEffect.push_back(std::move(effect));
 }
+
+bool Unit::hasStatusEffect(const std::string& name) const {
+    for (const auto& effect : m_statusEffect) {
+        if (effect->getName() == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 
 void Unit::processTurnStart(Battle& battle){
     for(const std::unique_ptr<StatusEffect>& effect : m_statusEffect) {

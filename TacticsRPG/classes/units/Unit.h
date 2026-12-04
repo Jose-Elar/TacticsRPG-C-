@@ -44,6 +44,7 @@ class Unit {
         int getTurnsUntilReady(size_t actionIndex, int currentTurn) const;
 
         void addStatusEffect(std::unique_ptr<StatusEffect> effect );
+        bool hasStatusEffect(const std::string& name) const;
         void processTurnStart(Battle& battle);
 
         const std::string& getName() const;

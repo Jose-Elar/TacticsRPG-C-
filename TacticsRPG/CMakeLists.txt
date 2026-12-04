@@ -28,6 +28,7 @@ target_include_directories(TacticsRPG PRIVATE
     classes/battle
     classes/ui
     classes/effects
+    classes/ai
 )
 
 

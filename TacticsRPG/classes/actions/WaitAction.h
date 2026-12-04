@@ -9,4 +9,6 @@ class WaitAction : public Action{
         void execute(Battle& battle, size_t actorIndex, GridPosition target) const override;
 
         std::string getHint() const override; 
+
+        int evaluate(const Battle& battle, size_t actorIndex, GridPosition target) const override;
 };

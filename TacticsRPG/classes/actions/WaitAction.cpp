@@ -20,3 +20,8 @@ void WaitAction::execute(Battle& battle, size_t actorIndex, GridPosition) const{
 std::string WaitAction::getHint() const {
     return "Click the unit to end its turn";
 }
+
+
+int WaitAction::evaluate(const Battle&, size_t, GridPosition) const {
+    return 1;
+}
